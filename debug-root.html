@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Character Root Debug</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: monospace;
+            background: #222;
+            color: white;
+        }
+        
+        #container {
+            width: 100vw;
+            height: 100vh;
+        }
+        
+        #debug {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background: rgba(0,0,0,0.9);
+            padding: 15px;
+            border-radius: 8px;
+            z-index: 100;
+            font-size: 12px;
+            max-width: 500px;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+        
+        .success { color: #4CAF50; }
+        .error { color: #f44336; }
+        .warning { color: #ff9800; }
+        
+        .dg.main {
+            position: fixed !important;
+            top: 10px !important;
+            right: 10px !important;
+            z-index: 1000 !important;
+        }
+    </style>
+</head>
+<body>
+    <div id="debug">
+        <h4>Character Root Debug</h4>
+        <div id="log"></div>
+    </div>
+    
+    <div id="container"></div>
+
+    <script src="build/three.min.js"></script>
+    <script src="js/libs/dat.gui.min.js"></script>
+    <script src="js/UCSCharacter.js"></script>
+    <script src="js/MeasurementGUI.js"></script>
+    <script src="js/controls/OrbitControls.js"></script>
+    
+    <script>
+        var logDiv = document.getElementById('log');
+        
+        function log(message, type = 'info') {
+            console.log(message);
+            var div = document.createElement('div');
+            div.className = type;
+            div.textContent = new Date().toLocaleTimeString() + ': ' + message;
+            logDiv.appendChild(div);
+            logDiv.scrollTop = logDiv.scrollHeight;
+        }
+
+        // Global variables for debugging
+        window.renderer = null;
+        window.scene = null;
+        window.camera = null;
+
+        var container, character, measurementGUI, controls;
+        var clock = new THREE.Clock();
+
+        init();
+        animate();
+
+        function init() {
+            log('Starting initialization...', 'info');
+            
+            container = document.getElementById("container");
+
+            // Camera
+            window.camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 1, 100000);
+            window.camera.position.set(1200, 3500, 3500);
+
+            // Scene
+            window.scene = new THREE.Scene();
+            window.scene.background = new THREE.Color(0x333333);
+
+            // Lights
+            var ambientLight = new THREE.AmbientLight(0x404040, 0.6);
+            window.scene.add(ambientLight);
+
+            var directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            directionalLight.position.set(100, 200, 100);
+            window.scene.add(directionalLight);
+
+            // Renderer
+            window.renderer = new THREE.WebGLRenderer({ antialias: true });
+            window.renderer.setSize(window.innerWidth, window.innerHeight);
+            container.appendChild(window.renderer.domElement);
+
+            // Controls
+            controls = new THREE.OrbitControls(window.camera, window.renderer.domElement);
+            controls.center.set(0, 2000, 0);
+
+            loadCharacter();
+        }
+
+        function loadCharacter() {
+            log('Creating UCSCharacter...', 'info');
+            
+            character = new THREE.UCSCharacter();
+            
+            character.onLoadComplete = function () {
+                log('Character load complete!', 'success');
+                
+                // Detailed character inspection
+                log('Character object type: ' + typeof character, 'info');
+                log('Character root exists: ' + !!character.root, character.root ? 'success' : 'error');
+                
+                if (character.root) {
+                    log('Root type: ' + character.root.type, 'info');
+                    log('Root scale exists: ' + !!character.root.scale, character.root.scale ? 'success' : 'error');
+                    
+                    if (character.root.scale) {
+                        log('Scale type: ' + typeof character.root.scale, 'info');
+                        log('Scale constructor: ' + character.root.scale.constructor.name, 'info');
+                        log('setScalar method exists: ' + !!character.root.scale.setScalar, character.root.scale.setScalar ? 'success' : 'warning');
+                        log('set method exists: ' + !!character.root.scale.set, character.root.scale.set ? 'success' : 'error');
+                        log('Initial scale values: ' + character.root.scale.x + ', ' + character.root.scale.y + ', ' + character.root.scale.z, 'info');
+                        
+                        // Test scaling methods
+                        try {
+                            if (character.root.scale.setScalar) {
+                                character.root.scale.setScalar(30);
+                                log('setScalar test successful - scale is now: ' + character.root.scale.x, 'success');
+                            } else {
+                                character.root.scale.set(30, 30, 30);
+                                log('set test successful - scale is now: ' + character.root.scale.x, 'success');
+                            }
+                        } catch (error) {
+                            log('Scale test failed: ' + error.message, 'error');
+                        }
+                    }
+                }
+                
+                // Create GUI after character analysis
+                log('Creating MeasurementGUI...', 'info');
+                try {
+                    measurementGUI = new MeasurementGUI();
+                    measurementGUI.setCharacter(character);
+                    log('MeasurementGUI created successfully!', 'success');
+                } catch (error) {
+                    log('MeasurementGUI creation failed: ' + error.message, 'error');
+                    log('Error stack: ' + error.stack, 'error');
+                }
+            };
+
+            // Load config
+            var loader = new THREE.XHRLoader();
+            loader.load("models/skinned/UCS_config.json", function (text) {
+                try {
+                    var config = JSON.parse(text);
+                    log('Config loaded successfully', 'success');
+                    
+                    character.loadParts(config);
+                    window.scene.add(character.root);
+                    log('Character added to scene', 'success');
+                } catch (error) {
+                    log('Config error: ' + error.message, 'error');
+                }
+            });
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            
+            var delta = clock.getDelta();
+            if (THREE.AnimationHandler) {
+                THREE.AnimationHandler.update(delta);
+            }
+            
+            window.renderer.render(window.scene, window.camera);
+        }
+    </script>
+</body>
+</html>

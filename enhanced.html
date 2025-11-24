@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Mannequin 3D with Measurement GUI</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: Arial, sans-serif;
+            overflow: hidden;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        
+        #container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+        }
+        
+        #info {
+            position: absolute;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: white;
+            background: rgba(0,0,0,0.5);
+            padding: 10px;
+            border-radius: 5px;
+            font-size: 14px;
+            z-index: 100;
+        }
+        
+        /* Ensure GUI panels are positioned correctly */
+        .dg.main {
+            position: fixed !important;
+            z-index: 1000 !important;
+            max-height: calc(100vh - 20px) !important;
+            overflow-y: auto !important;
+        }
+        
+        /* Left panel for transparent layer controls */
+        .dg.main:first-of-type {
+            top: 10px !important;
+            left: 10px !important;
+        }
+        
+        /* Right panel for measurement controls */
+        .dg.main:last-of-type {
+            top: 10px !important;
+            right: 10px !important;
+        }
+    </style>
+</head>
+<body>
+    <div id="info">
+        <h3>3D Mannequin with Body Measurements</h3>
+        <p>Use the controls on the right to adjust body measurements.<br/>
+        The model will update in real-time to reflect your changes.</p>
+    </div>
+    
+    <div id="container"></div>
+    
+    <script src="build/three.min.js"></script>
+    <script src="js/libs/dat.gui.min.js"></script>
+    <script src="js/MeasurementGUI.js"></script>
+    <script src="js/UCSCharacter.js"></script>
+    <script src="js/controls/OrbitControls.js"></script>
+    <script src="js/script.js"></script>
+</body>
+</html>

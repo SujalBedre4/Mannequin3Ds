@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Debug Measurement GUI</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: Arial, sans-serif;
+            overflow: hidden;
+            background: #f0f0f0;
+        }
+        
+        #container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+        }
+        
+        #debug-info {
+            position: absolute;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 10px;
+            border-radius: 5px;
+            font-family: monospace;
+            font-size: 12px;
+            z-index: 100;
+            max-width: 500px;
+        }
+        
+        .dg.main {
+            position: fixed !important;
+            z-index: 1000 !important;
+            max-height: calc(100vh - 20px) !important;
+            overflow-y: auto !important;
+        }
+    </style>
+</head>
+<body>
+    <div id="debug-info">
+        <h4>Debug Info</h4>
+        <div id="morph-status">Loading...</div>
+        <div id="character-status">Character: Not loaded</div>
+        <div id="measurement-status">Measurements: Not initialized</div>
+    </div>
+    
+    <div id="container"></div>
+
+    <script src="build/three.min.js"></script>
+    <script src="js/libs/dat.gui.min.js"></script>
+    <script src="js/UCSCharacter.js"></script>
+    
+    <script>
+        // Enhanced MeasurementGUI with debug capabilities
+        class DebugMeasurementGUI {
+            constructor() {
+                this.character = null;
+                this.gui = null;
+                this.measurements = {
+                    height: 170,
+                    weight: 70,
+                    chest: 90,
+                    shoulders: 45,
+                    neck: 35,
+                    gender: 0,
+                    muscleDefinition: 50,
+                    bodyFat: 50,
+                    age: 25
+                };
+                
+                this.morphInfluences = {
+                    morph_Group1: 0,
+                    morph_female: 0,
+                    morph_muscle: 0,
+                    morph_aged: 0,
+                    morph_body_skinny: 0
+                };
+                
+                this.setupGUI();
+                this.debugLog('MeasurementGUI initialized');
+            }
+            
+            debugLog(message) {
+                console.log('[MeasurementGUI]', message);
+                this.updateDebugDisplay();
+            }
+            
+            updateDebugDisplay() {
+                const morphStatus = document.getElementById('morph-status');
+                const characterStatus = document.getElementById('character-status');
+                const measurementStatus = document.getElementById('measurement-status');
+                
+                if (morphStatus) {
+                    morphStatus.innerHTML = 'Morphs: ' + JSON.stringify(this.morphInfluences, null, 2);
+                }
+                
+                if (characterStatus) {
+                    characterStatus.innerHTML = 'Character: ' + (this.character ? 'Loaded ✓' : 'Not loaded ✗');
+                }
+                
+                if (measurementStatus) {
+                    measurementStatus.innerHTML = 'Measurements: ' + JSON.stringify(this.measurements, null, 2);
+                }
+            }
+            
+            setCharacter(character) {
+                this.character = character;
+                this.debugLog('Character set');
+                this.onMeasurementChange();
+            }
+            
+            setupGUI() {
+                this.gui = new dat.GUI({ autoPlace: false });
+                this.gui.width = 320;
+                
+                this.gui.domElement.style.position = 'fixed';
+                this.gui.domElement.style.top = '10px';
+                this.gui.domElement.style.right = '10px';
+                this.gui.domElement.style.zIndex = '1000';
+                
+                document.body.appendChild(this.gui.domElement);
+                
+                // Body Measurements
+                const measurementsFolder = this.gui.addFolder('Body Measurements');
+                
+                measurementsFolder.add(this.measurements, 'height', 150, 200)
+                    .name('Height (cm)')
+                    .onChange(() => {
+                        this.debugLog('Height changed to: ' + this.measurements.height);
+                        this.onMeasurementChange();
+                    });
+                    
+                measurementsFolder.add(this.measurements, 'weight', 50, 120)
+                    .name('Weight (kg)')
+                    .onChange(() => {
+                        this.debugLog('Weight changed to: ' + this.measurements.weight);
+                        this.onMeasurementChange();
+                    });
+                    
+                measurementsFolder.add(this.measurements, 'chest', 70, 120)
+                    .name('Chest (cm)')
+                    .onChange(() => {
+                        this.debugLog('Chest changed to: ' + this.measurements.chest);
+                        this.onMeasurementChange();
+                    });
+                
+                measurementsFolder.open();
+                
+                // Body Type
+                const bodyTypeFolder = this.gui.addFolder('Body Type');
+                
+                bodyTypeFolder.add(this.measurements, 'gender', { 'Male': 0, 'Female': 1 })
+                    .name('Gender')
+                    .onChange(() => {
+                        this.debugLog('Gender changed to: ' + this.measurements.gender);
+                        this.onMeasurementChange();
+                    });
+                    
+                bodyTypeFolder.add(this.measurements, 'muscleDefinition', 0, 100)
+                    .name('Muscle Definition (%)')
+                    .onChange(() => {
+                        this.debugLog('Muscle definition changed to: ' + this.measurements.muscleDefinition);
+                        this.onMeasurementChange();
+                    });
+                    
+                bodyTypeFolder.add(this.measurements, 'bodyFat', 0, 100)
+                    .name('Body Fat (%)')
+                    .onChange(() => {
+                        this.debugLog('Body fat changed to: ' + this.measurements.bodyFat);
+                        this.onMeasurementChange();
+                    });
+                
+                bodyTypeFolder.open();
+                
+                // Direct Morph Controls for testing
+                const morphFolder = this.gui.addFolder('Direct Morph Controls');
+                
+                morphFolder.add(this.morphInfluences, 'morph_female', 0, 100)
+                    .name('Female')
+                    .onChange(() => {
+                        this.debugLog('Direct female morph changed');
+                        this.updateMorphs();
+                    });
+                    
+                morphFolder.add(this.morphInfluences, 'morph_muscle', 0, 100)
+                    .name('Muscle')
+                    .onChange(() => {
+                        this.debugLog('Direct muscle morph changed');
+                        this.updateMorphs();
+                    });
+                    
+                morphFolder.add(this.morphInfluences, 'morph_body_skinny', 0, 100)
+                    .name('Skinny')
+                    .onChange(() => {
+                        this.debugLog('Direct skinny morph changed');
+                        this.updateMorphs();
+                    });
+                
+                this.gui.open();
+            }
+            
+            onMeasurementChange() {
+                this.debugLog('Measurement change triggered');
+                this.calculateMorphsFromMeasurements();
+                this.updateMorphs();
+            }
+            
+            calculateMorphsFromMeasurements() {
+                this.debugLog('Calculating morphs from measurements');
+                
+                // Reset morphs
+                Object.keys(this.morphInfluences).forEach(key => {
+                    this.morphInfluences[key] = 0;
+                });
+                
+                // Gender influence
+                this.morphInfluences.morph_female = this.measurements.gender * 100;
+                
+                // Muscle definition
+                this.morphInfluences.morph_muscle = this.measurements.muscleDefinition;
+                
+                // Body fat (inverse of skinny)
+                this.morphInfluences.morph_body_skinny = Math.max(0, 100 - this.measurements.bodyFat);
+                
+                // Height influence (affects overall scale)
+                if (this.character && this.character.root) {
+                    const heightScale = this.measurements.height / 170;
+                    this.character.root.scale.setScalar(25 * heightScale);
+                    this.debugLog('Height scale applied: ' + heightScale);
+                }
+                
+                // Weight influence
+                const weightInfluence = (this.measurements.weight - 70) / 50;
+                if (weightInfluence > 0) {
+                    this.morphInfluences.morph_body_skinny -= weightInfluence * 40;
+                } else {
+                    this.morphInfluences.morph_body_skinny += Math.abs(weightInfluence) * 50;
+                }
+                
+                // Ensure valid range
+                Object.keys(this.morphInfluences).forEach(key => {
+                    this.morphInfluences[key] = Math.max(0, Math.min(100, this.morphInfluences[key]));
+                });
+                
+                this.debugLog('Calculated morph influences: ' + JSON.stringify(this.morphInfluences));
+            }
+            
+            updateMorphs() {
+                if (this.character && this.character.updateMorphs) {
+                    this.debugLog('Updating character morphs');
+                    this.character.updateMorphs(this.morphInfluences);
+                    this.updateDebugDisplay();
+                } else {
+                    this.debugLog('Character not available for morph update');
+                }
+            }
+        }
+        
+        window.DebugMeasurementGUI = DebugMeasurementGUI;
+    </script>
+    
+    <script src="js/controls/OrbitControls.js"></script>
+    
+    <script>
+        // Main application with debugging
+        var SCREEN_WIDTH = window.innerWidth;
+        var SCREEN_HEIGHT = window.innerHeight;
+        var container;
+        var camera, scene;
+        var renderer;
+        var mesh;
+        var clock = new THREE.Clock();
+        var character;
+        var measurementGUI;
+        var controls;
+
+        init();
+        animate();
+
+        function init() {
+            console.log('Initializing application...');
+            
+            container = document.getElementById("container");
+
+            camera = new THREE.PerspectiveCamera(
+                60,
+                window.innerWidth / window.innerHeight,
+                1,
+                100000
+            );
+            camera.position.set(2000, 5000, 5000);
+
+            scene = new THREE.Scene();
+
+            // LIGHTS
+            var light = new THREE.DirectionalLight(0xffffff, 1);
+            light.position.set(0, 140, 500);
+            light.position.multiplyScalar(1.1);
+            light.color.setHSL(0.6, 0.075, 1);
+            scene.add(light);
+
+            var light2 = new THREE.DirectionalLight(0xffffff, 1);
+            light2.position.set(0, -1, 0);
+            scene.add(light2);
+
+            // RENDERER
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setClearColor(0xffffff);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            renderer.setSize(SCREEN_WIDTH, SCREEN_HEIGHT);
+            renderer.sortObjects = false;
+            container.appendChild(renderer.domElement);
+
+            // CHARACTER
+            character = new THREE.UCSCharacter();
+            character.onLoadComplete = function () {
+                console.log("Character Load Complete");
+                console.log("Skins: " + character.numSkins + ", Morphs: " + character.numMorphs);
+                console.log("Available morphs: ", character.morphs);
+                
+                // Initialize the measurement GUI
+                measurementGUI = new DebugMeasurementGUI();
+                measurementGUI.setCharacter(character);
+            };
+
+            var loader = new THREE.XHRLoader();
+            loader.load("models/skinned/UCS_config.json", function (text) {
+                console.log("Config loaded");
+                var config = JSON.parse(text);
+                console.log("Config data: ", config);
+                character.loadParts(config);
+                scene.add(character.root);
+            });
+
+            window.addEventListener("resize", onWindowResize, false);
+
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.center.set(0, 3000, 0);
+            controls.addEventListener("change", render);
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            render();
+        }
+
+        function render() {
+            var delta = 0.75 * clock.getDelta();
+            THREE.AnimationHandler.update(delta);
+            renderer.render(scene, camera);
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>3D Mannequin with Body Measurements</title>
+    <meta name="viewport" content="width=device-width, user-scalable=no, minimum-scale=1.0, maximum-scale=1.0">
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        
+        #container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+        }
+        
+        #info {
+            position: absolute;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: white;
+            background: rgba(0,0,0,0.7);
+            padding: 15px 25px;
+            border-radius: 10px;
+            font-size: 14px;
+            z-index: 100;
+            text-align: center;
+            backdrop-filter: blur(5px);
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+        
+        #info h3 {
+            margin-top: 0;
+            color: #4fc3f7;
+        }
+        
+        /* Ensure GUI panels are positioned correctly and styled nicely */
+        .dg.main {
+            position: fixed !important;
+            z-index: 1000 !important;
+            max-height: calc(100vh - 20px) !important;
+            overflow-y: auto !important;
+            background: rgba(0,0,0,0.8) !important;
+            border-radius: 8px !important;
+            backdrop-filter: blur(10px) !important;
+            border: 1px solid rgba(255,255,255,0.1) !important;
+        }
+        
+        .dg.main .close-button {
+            background: rgba(255,255,255,0.2) !important;
+        }
+        
+        .dg li:not(.folder) > .property-name {
+            color: #e3f2fd !important;
+        }
+        
+        .dg li.folder > .property-name {
+            color: #4fc3f7 !important;
+        }
+        
+        /* Loading indicator */
+        #loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: white;
+            font-size: 18px;
+            text-align: center;
+            z-index: 200;
+        }
+        
+        .spinner {
+            border: 3px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            border-top: 3px solid white;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div id="loading">
+        <div class="spinner"></div>
+        <div>Loading 3D Model...</div>
+    </div>
+    
+    <div id="info" style="display: none;">
+        <h3>🏃‍♂️ 3D Body Measurement Tool</h3>
+        <p>Adjust the body measurements using the controls on the right.<br/>
+        Watch the 3D model change in real-time to match your specifications!</p>
+        <small>📏 Height • ⚖️ Weight • 💪 Muscle • 👤 Gender • 🎯 Age</small>
+    </div>
+    
+    <div id="container"></div>
+    
+    <script src="build/three.min.js"></script>
+    <script src="js/libs/dat.gui.min.js"></script>
+    <script src="js/UCSCharacter.js"></script>
+    <script src="js/MeasurementGUI.js"></script>
+    <script src="js/controls/OrbitControls.js"></script>
+    
+    <script>
+        var SCREEN_WIDTH = window.innerWidth;
+        var SCREEN_HEIGHT = window.innerHeight;
+        var container;
+        var camera, scene;
+        var renderer;
+        var character;
+        var mouseX = 0, mouseY = 0;
+        var windowHalfX = window.innerWidth / 2;
+        var windowHalfY = window.innerHeight / 2;
+        var clock = new THREE.Clock();
+        var measurementGUI;
+        var controls;
+
+        document.addEventListener("mousemove", onDocumentMouseMove, false);
+
+        init();
+        animate();
+
+        function init() {
+            container = document.getElementById("container");
+
+            camera = new THREE.PerspectiveCamera(
+                60,
+                window.innerWidth / window.innerHeight,
+                1,
+                100000
+            );
+            camera.position.set(2000, 5000, 5000);
+
+            scene = new THREE.Scene();
+
+            // LIGHTS
+            var light = new THREE.DirectionalLight(0xffffff, 1);
+            light.position.set(0, 140, 500);
+            light.position.multiplyScalar(1.1);
+            light.color.setHSL(0.6, 0.075, 1);
+            scene.add(light);
+
+            var light2 = new THREE.DirectionalLight(0xffffff, 1);
+            light2.position.set(0, -1, 0);
+            scene.add(light2);
+
+            // RENDERER
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setClearColor(0x000000, 0);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            renderer.setSize(SCREEN_WIDTH, SCREEN_HEIGHT);
+            renderer.sortObjects = false;
+            container.appendChild(renderer.domElement);
+
+            // CHARACTER
+            character = new THREE.UCSCharacter();
+            character.onLoadComplete = function () {
+                console.log("Load Complete");
+                console.log(
+                    character.numSkins +
+                    " skins and " +
+                    character.numMorphs +
+                    " morphtargets loaded."
+                );
+                
+                // Hide loading indicator
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('info').style.display = 'block';
+                
+                // Initialize the measurement GUI
+                measurementGUI = new MeasurementGUI();
+                measurementGUI.setCharacter(character);
+            };
+
+            var loader = new THREE.XHRLoader();
+            loader.load("models/skinned/UCS_config.json", function (text) {
+                var config = JSON.parse(text);
+                character.loadParts(config);
+                scene.add(character.root);
+            });
+
+            window.addEventListener("resize", onWindowResize, false);
+
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.center.set(0, 3000, 0);
+            controls.addEventListener("change", render);
+        }
+
+        function onWindowResize() {
+            windowHalfX = window.innerWidth / 2;
+            windowHalfY = window.innerHeight / 2;
+
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function onDocumentMouseMove(event) {
+            mouseX = (event.clientX - windowHalfX) * 10;
+            mouseY = (event.clientY - windowHalfY) * 10;
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            render();
+        }
+
+        function render() {
+            var delta = 0.75 * clock.getDelta();
+            THREE.AnimationHandler.update(delta);
+            renderer.render(scene, camera);
+        }
+    </script>
+</body>
+</html>

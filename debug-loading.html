@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Debug Character Loading</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: Arial, sans-serif;
+            background: #333;
+        }
+        
+        #container {
+            width: 100vw;
+            height: 100vh;
+        }
+        
+        #debug {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 15px;
+            border-radius: 8px;
+            z-index: 100;
+            font-family: monospace;
+            font-size: 12px;
+            max-width: 400px;
+        }
+        
+        .step {
+            margin: 5px 0;
+            padding: 3px;
+        }
+        
+        .success { color: #4CAF50; }
+        .error { color: #f44336; }
+        .info { color: #2196F3; }
+    </style>
+</head>
+<body>
+    <div id="debug">
+        <h3>Character Loading Debug</h3>
+        <div id="steps"></div>
+    </div>
+    
+    <div id="container"></div>
+
+    <script src="build/three.min.js"></script>
+    <script src="js/libs/dat.gui.min.js"></script>
+    <script src="js/UCSCharacter.js"></script>
+    <script src="js/MeasurementGUI.js"></script>
+    <script src="js/controls/OrbitControls.js"></script>
+    
+    <script>
+        var stepsDiv = document.getElementById('steps');
+        
+        function logStep(message, type = 'info') {
+            console.log(message);
+            var step = document.createElement('div');
+            step.className = 'step ' + type;
+            step.textContent = new Date().toLocaleTimeString() + ': ' + message;
+            stepsDiv.appendChild(step);
+            stepsDiv.scrollTop = stepsDiv.scrollHeight;
+        }
+
+        var SCREEN_WIDTH = window.innerWidth;
+        var SCREEN_HEIGHT = window.innerHeight;
+        var container;
+        var camera, scene, renderer;
+        var character;
+        var measurementGUI;
+        var controls;
+        var clock = new THREE.Clock();
+
+        logStep('Starting initialization...', 'info');
+        init();
+        animate();
+
+        function init() {
+            logStep('Setting up scene...', 'info');
+            
+            container = document.getElementById("container");
+
+            // Camera
+            camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 1, 100000);
+            camera.position.set(1500, 4000, 4000);
+
+            // Scene
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x444444);
+
+            // Lights
+            var ambientLight = new THREE.AmbientLight(0x404040, 0.6);
+            scene.add(ambientLight);
+
+            var directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            directionalLight.position.set(100, 200, 100);
+            scene.add(directionalLight);
+
+            // Renderer
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(SCREEN_WIDTH, SCREEN_HEIGHT);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            container.appendChild(renderer.domElement);
+
+            // Controls
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.center.set(0, 2500, 0);
+
+            logStep('Scene setup complete', 'success');
+            
+            // Load character
+            loadCharacter();
+
+            window.addEventListener('resize', onWindowResize, false);
+        }
+
+        function loadCharacter() {
+            logStep('Creating UCSCharacter instance...', 'info');
+            
+            character = new THREE.UCSCharacter();
+            
+            character.onLoadComplete = function () {
+                logStep('Character onLoadComplete triggered!', 'success');
+                logStep('Character info: skins=' + character.numSkins + ', morphs=' + character.numMorphs, 'info');
+                
+                try {
+                    logStep('Creating MeasurementGUI...', 'info');
+                    measurementGUI = new MeasurementGUI();
+                    logStep('MeasurementGUI created successfully', 'success');
+                    
+                    logStep('Setting character in MeasurementGUI...', 'info');
+                    measurementGUI.setCharacter(character);
+                    logStep('Character set in MeasurementGUI successfully', 'success');
+                    
+                    logStep('Setup complete! GUI should be visible now.', 'success');
+                } catch (error) {
+                    logStep('Error creating GUI: ' + error.message, 'error');
+                }
+            };
+
+            // Load character configuration
+            logStep('Loading UCS_config.json...', 'info');
+            var loader = new THREE.XHRLoader();
+            loader.load("models/skinned/UCS_config.json", function (text) {
+                logStep('Config loaded successfully', 'success');
+                try {
+                    var config = JSON.parse(text);
+                    logStep('Config parsed: skins=' + config.skins.length + ', morphs=' + config.morphs.length, 'info');
+                    
+                    logStep('Loading character parts...', 'info');
+                    character.loadParts(config);
+                    
+                    logStep('Adding character to scene...', 'info');
+                    scene.add(character.root);
+                    logStep('Character added to scene', 'success');
+                    
+                } catch (error) {
+                    logStep('Error parsing config: ' + error.message, 'error');
+                }
+            }, function(error) {
+                logStep('Error loading config: ' + error, 'error');
+            });
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            
+            var delta = clock.getDelta();
+            if (THREE.AnimationHandler) {
+                THREE.AnimationHandler.update(delta);
+            }
+            
+            renderer.render(scene, camera);
+        }
+    </script>
+</body>
+</html>

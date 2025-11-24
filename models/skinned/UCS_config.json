@@ -1,0 +1,10 @@
+{
+	"baseUrl":		"models/skinned/UCS/",
+	"character":	"umich_ucs.js",
+	"skins": 		[],
+	"morphs": 		["morph_Group1", "morph_female", "morph_muscle", "morph_aged", "morph_body_skinny"],
+	"x":	0,
+	"y":	-500,
+	"z":	-300,
+	"s":	25
+}

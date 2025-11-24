@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Simple Measurement Test</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: Arial, sans-serif;
+            background: #333;
+        }
+        
+        #container {
+            width: 100vw;
+            height: 100vh;
+        }
+        
+        #instructions {
+            position: absolute;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(255,255,255,0.9);
+            padding: 15px;
+            border-radius: 8px;
+            z-index: 100;
+            font-size: 14px;
+            max-width: 400px;
+            text-align: center;
+        }
+        
+        .dg.main {
+            position: fixed !important;
+            top: 10px !important;
+            right: 10px !important;
+            z-index: 1000 !important;
+        }
+    </style>
+</head>
+<body>
+    <div id="instructions">
+        <h3>Measurement Test</h3>
+        <p><strong>Instructions:</strong></p>
+        <p>1. Wait for the model to load</p>
+        <p>2. Use the controls on the right to change:</p>
+        <ul style="text-align: left; display: inline-block;">
+            <li><strong>Height:</strong> Changes overall size</li>
+            <li><strong>Weight:</strong> Affects body shape</li>
+            <li><strong>Gender:</strong> Male/Female morphing</li>
+            <li><strong>Muscle Definition:</strong> Muscle visibility</li>
+            <li><strong>Body Fat:</strong> Skinny to heavy build</li>
+        </ul>
+        <p><em>Changes should be visible immediately!</em></p>
+    </div>
+    
+    <div id="container"></div>
+
+    <script src="build/three.min.js"></script>
+    <script src="js/libs/dat.gui.min.js"></script>
+    <script src="js/UCSCharacter.js"></script>
+    <script src="js/MeasurementGUI.js"></script>
+    <script src="js/controls/OrbitControls.js"></script>
+    
+    <script>
+        var SCREEN_WIDTH = window.innerWidth;
+        var SCREEN_HEIGHT = window.innerHeight;
+        var container;
+        var camera, scene, renderer;
+        var character;
+        var measurementGUI;
+        var controls;
+        var clock = new THREE.Clock();
+
+        init();
+        animate();
+
+        function init() {
+            console.log('🚀 Starting application...');
+            
+            container = document.getElementById("container");
+
+            // Camera
+            camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 1, 100000);
+            camera.position.set(1500, 4000, 4000);
+
+            // Scene
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x444444);
+
+            // Lights
+            var ambientLight = new THREE.AmbientLight(0x404040, 0.6);
+            scene.add(ambientLight);
+
+            var directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            directionalLight.position.set(100, 200, 100);
+            directionalLight.castShadow = true;
+            scene.add(directionalLight);
+
+            var directionalLight2 = new THREE.DirectionalLight(0xffffff, 0.4);
+            directionalLight2.position.set(-100, 100, -100);
+            scene.add(directionalLight2);
+
+            // Renderer
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(SCREEN_WIDTH, SCREEN_HEIGHT);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            container.appendChild(renderer.domElement);
+
+            // Controls
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.center.set(0, 2500, 0);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.25;
+
+            // Character
+            loadCharacter();
+
+            // Window resize
+            window.addEventListener('resize', onWindowResize, false);
+        }
+
+        function loadCharacter() {
+            console.log('📦 Loading character...');
+            
+            character = new THREE.UCSCharacter();
+            
+            character.onLoadComplete = function () {
+                console.log('✅ Character loaded successfully!');
+                console.log('📊 Character info:', {
+                    skins: character.numSkins,
+                    morphs: character.numMorphs,
+                    morphNames: character.morphs
+                });
+                
+                // Initialize measurement GUI
+                console.log('🎛️ Initializing measurement GUI...');
+                measurementGUI = new MeasurementGUI();
+                measurementGUI.setCharacter(character);
+                
+                console.log('🎉 Setup complete! Try changing the measurements.');
+            };
+
+            // Load character configuration
+            var loader = new THREE.XHRLoader();
+            loader.load("models/skinned/UCS_config.json", function (text) {
+                console.log('📄 Config loaded');
+                var config = JSON.parse(text);
+                console.log('⚙️ Config:', config);
+                
+                character.loadParts(config);
+                scene.add(character.root);
+                
+                console.log('🏗️ Character added to scene');
+            });
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            controls.update();
+            
+            var delta = clock.getDelta();
+            if (THREE.AnimationHandler) {
+                THREE.AnimationHandler.update(delta);
+            }
+            
+            renderer.render(scene, camera);
+        }
+    </script>
+</body>
+</html>
